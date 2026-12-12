@@ -1,4 +1,5 @@
-flask
+Flask
+flask-cors
 opencv-python
 numpy
 ultralytics
@@ -6,4 +7,5 @@ scipy
 torch
 torchvision
 deep-sort-realtime
-pillow
+Pillow
+requests

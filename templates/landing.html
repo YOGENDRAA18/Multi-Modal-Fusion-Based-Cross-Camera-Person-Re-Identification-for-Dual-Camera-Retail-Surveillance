@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ABC Mall — Connect Cameras</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#060e1a;--panel:#0a1422;--border:#1a2a3a;
+  --green:#00ff88;--green2:#00cc66;--red:#ff3355;
+  --amber:#ffaa00;--blue:#00aaff;
+  --mono:'Courier New',monospace;
+}
+
+body{
+  background:var(--bg);min-height:100vh;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  font-family:'Segoe UI',Arial,sans-serif;
+  overflow-x:hidden;
+}
+
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,255,136,0.012) 2px,rgba(0,255,136,0.012) 4px);
+}
+
+.grid-bg{
+  position:fixed;inset:0;z-index:0;
+  background:
+    repeating-linear-gradient(0deg,transparent,transparent 49px,rgba(0,255,136,0.035) 50px),
+    repeating-linear-gradient(90deg,transparent,transparent 49px,rgba(0,255,136,0.035) 50px);
+  animation:grid-pan 24s linear infinite;
+}
+@keyframes grid-pan{from{background-position:0 0}to{background-position:50px 50px}}
+
+.glow{
+  position:fixed;width:600px;height:600px;border-radius:50%;
+  background:radial-gradient(circle,rgba(0,255,136,0.06) 0%,transparent 68%);
+  top:50%;left:50%;transform:translate(-50%,-50%);
+  pointer-events:none;z-index:0;
+}
+
+.card{
+  position:relative;z-index:10;
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:40px 44px 44px;
+  width:min(560px,94vw);
+  box-shadow:0 0 80px rgba(0,0,0,0.55),0 0 0 1px rgba(0,255,136,0.05);
+}
+
+.logo-wrap{display:flex;align-items:center;gap:16px;margin-bottom:24px}
+.logo-ring{
+  width:50px;height:50px;flex-shrink:0;
+  border:2px solid var(--green);border-radius:50%;
+  display:grid;place-items:center;
+  animation:ring-pulse 2.5s infinite;
+}
+@keyframes ring-pulse{0%,100%{box-shadow:0 0 0 0 rgba(0,255,136,0.5)}50%{box-shadow:0 0 0 14px rgba(0,255,136,0)}}
+.logo-ring svg{width:22px;height:22px;fill:var(--green)}
+.logo-title{font-size:15px;font-weight:700;color:var(--green);letter-spacing:0.14em;text-transform:uppercase;font-family:var(--mono)}
+.logo-sub{font-size:11px;color:#334;margin-top:4px;font-family:var(--mono)}
+
+.card-divider{height:1px;background:var(--border);margin:0 0 22px}
+
+.help-box{
+  display:flex;gap:10px;
+  background:rgba(0,170,255,0.06);
+  border:1px solid rgba(0,170,255,0.25);
+  border-radius:8px;padding:12px 14px;margin-bottom:22px;
+}
+.help-icon{color:var(--blue);font-family:var(--mono);font-size:13px;font-weight:700;flex-shrink:0}
+.help-text{font-size:12px;line-height:1.55;color:#8fa5b8}
+.help-text b{color:var(--blue);font-weight:700}
+.help-text code{
+  background:#040c16;border:1px solid #0d1828;border-radius:3px;
+  padding:1px 5px;font-family:var(--mono);color:var(--green2);font-size:11px;
+}
+
+.cam-blocks{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+
+.cam-block{
+  background:#060e18;
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:16px;
+  transition:border-color 0.25s,box-shadow 0.25s;
+  position:relative;
+}
+.cam-block.focused{border-color:var(--green2);box-shadow:0 0 0 2px rgba(0,255,136,0.1)}
+.cam-block.ok      {border-color:rgba(0,255,136,0.4)}
+.cam-block.fail    {border-color:rgba(255,51,85,0.45)}
+.cam-block.checking{border-color:var(--amber)}
+
+.cam-header{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.cam-icon{
+  width:28px;height:28px;border-radius:50%;
+  display:grid;place-items:center;font-size:12px;
+  font-family:var(--mono);font-weight:700;
+  border:1.5px solid;
+}
+.cam-icon.c1{border-color:var(--green);color:var(--green);background:rgba(0,255,136,0.06)}
+.cam-icon.c2{border-color:var(--blue);color:var(--blue);background:rgba(0,170,255,0.06)}
+.cam-name{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:0.08em}
+.cam-name.c1{color:var(--green)}
+.cam-name.c2{color:var(--blue)}
+.cam-zone{font-size:9px;color:#334;font-family:var(--mono);margin-top:1px;letter-spacing:0.05em}
+
+.block-status-dot{
+  position:absolute;top:14px;right:14px;
+  width:8px;height:8px;border-radius:50%;
+  background:#1a2a3a;transition:background 0.3s;
+}
+.cam-block.ok      .block-status-dot{background:var(--green);box-shadow:0 0 5px var(--green)}
+.cam-block.fail    .block-status-dot{background:var(--red);box-shadow:0 0 5px var(--red)}
+.cam-block.checking .block-status-dot{background:var(--amber);animation:blink 0.8s step-end infinite}
+@keyframes blink{50%{opacity:0.2}}
+
+.url-label{font-size:9px;color:#334;letter-spacing:0.1em;text-transform:uppercase;font-family:var(--mono);margin-bottom:6px;display:block}
+
+.url-input-wrap{
+  display:flex;align-items:center;
+  background:#040c16;
+  border:1px solid #0d1828;
+  border-radius:5px;overflow:hidden;
+  margin-bottom:7px;
+}
+.url-prefix{
+  padding:0 8px;font-size:10px;color:#223;font-family:var(--mono);
+  background:#060e18;border-right:1px solid #0d1828;
+  white-space:nowrap;align-self:stretch;display:flex;align-items:center;
+  user-select:none;
+  flex-shrink:0;
+}
+.url-input{
+  flex:1;background:transparent;border:none;outline:none;
+  color:var(--green);font-family:var(--mono);font-size:12px;
+  padding:9px 10px;min-width:0;letter-spacing:0.03em;
+  width:100%;
+}
+.cam-block.c2type .url-input{color:var(--blue)}
+.url-input::placeholder{color:#1a2a3a}
+.url-input:-webkit-autofill{-webkit-box-shadow:0 0 0 100px #040c16 inset;-webkit-text-fill-color:var(--green)}
+
+.block-msg{
+  font-size:9.5px;font-family:var(--mono);color:#2a3a4a;
+  min-height:26px;letter-spacing:0.03em;transition:color 0.3s;
+  line-height:1.4;
+  word-break:break-all;
+}
+.cam-block.ok      .block-msg{color:var(--green2)}
+.cam-block.fail    .block-msg{color:var(--red)}
+.cam-block.checking .block-msg{color:var(--amber)}
+
+.mode-toggle{
+  display:flex;gap:6px;
+  background:#040c16;border:1px solid var(--border);
+  border-radius:8px;padding:4px;margin-bottom:20px;
+}
+.mode-btn{
+  flex:1;padding:9px 10px;background:transparent;border:none;border-radius:6px;
+  color:#3a5266;font-family:var(--mono);font-size:11px;font-weight:700;
+  letter-spacing:0.05em;cursor:pointer;transition:background 0.2s,color 0.2s;
+}
+.mode-btn.active{background:rgba(0,255,136,0.08);color:var(--green)}
+.mode-btn:not(.active):hover{color:#5a7a8f}
+.mode-btn:focus-visible{outline:2px solid var(--green2);outline-offset:1px}
+
+.dropzone{
+  background:#040c16;border:1.5px dashed #16283a;border-radius:6px;
+  padding:16px 10px;text-align:center;cursor:pointer;
+  transition:border-color 0.2s,background 0.2s;
+  margin-bottom:8px;
+}
+.dropzone:hover,.dropzone.dragover{border-color:var(--green2);background:rgba(0,255,136,0.03)}
+.dropzone:focus-visible{outline:2px solid var(--green2);outline-offset:1px}
+.cam-block.c2type .dropzone:hover,
+.cam-block.c2type .dropzone.dragover{border-color:var(--blue);background:rgba(0,170,255,0.03)}
+.dz-icon{font-size:17px;color:#22303f;margin-bottom:5px}
+.dz-text{
+  font-family:var(--mono);font-size:10.5px;color:#3a5266;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+
+.upload-progress{
+  height:4px;background:#0d1828;border-radius:2px;overflow:hidden;margin-bottom:8px;
+}
+.upload-progress-bar{
+  height:100%;background:var(--green2);width:0%;transition:width 0.2s;
+}
+.cam-block.c2type .upload-progress-bar{background:var(--blue)}
+
+.cam-block.uploading .block-status-dot{background:var(--amber);animation:blink 0.8s step-end infinite}
+.cam-block.uploading .block-msg{color:var(--amber)}
+.file-block.ok       .dropzone{border-color:rgba(0,255,136,0.4);border-style:solid}
+.file-block.fail     .dropzone{border-color:rgba(255,51,85,0.45);border-style:solid}
+.file-block.uploading .dropzone{border-color:var(--amber);border-style:solid;cursor:progress}
+
+.hint-row{font-size:9px;font-family:var(--mono);color:#22303f;margin:-4px 0 16px;line-height:1.5}
+
+.overall-status{
+  display:flex;align-items:center;gap:10px;
+  background:#060e18;border:1px solid var(--border);
+  border-radius:6px;padding:10px 14px;
+  margin-bottom:18px;
+  font-family:var(--mono);font-size:11px;
+  min-height:42px;
+}
+.ov-dot{width:9px;height:9px;border-radius:50%;background:#1a2a3a;flex-shrink:0;transition:background 0.3s}
+.ov-dot.ok{background:var(--green);box-shadow:0 0 6px var(--green)}
+.ov-dot.fail{background:var(--red)}
+.ov-dot.partial{background:var(--amber)}
+.ov-dot.checking{background:var(--amber);animation:blink 0.8s step-end infinite}
+#ov-text{color:#2a3a4a;transition:color 0.3s}
+#ov-text.ok{color:var(--green2)}
+#ov-text.fail{color:var(--red)}
+#ov-text.partial{color:var(--amber)}
+#ov-text.checking{color:var(--amber)}
+
+#connect-btn{
+  width:100%;padding:14px 20px;
+  background:transparent;
+  border:2px solid var(--green);border-radius:6px;
+  color:var(--green);font-family:var(--mono);
+  font-size:12px;letter-spacing:0.2em;text-transform:uppercase;font-weight:700;
+  cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  transition:background 0.2s,color 0.2s,box-shadow 0.2s,opacity 0.2s;
+  margin-bottom:18px;
+}
+#connect-btn:hover:not(:disabled){
+  background:var(--green);color:#000;
+  box-shadow:0 0 22px rgba(0,255,136,0.35);
+}
+#connect-btn:disabled{border-color:#1a2a3a;color:#1a2a3a;cursor:not-allowed;opacity:0.5}
+.btn-arrow{font-size:16px;transition:transform 0.25s}
+#connect-btn:not(:disabled):hover .btn-arrow{transform:translateX(5px)}
+
+.recent-section{margin-top:4px}
+.recent-title{font-size:9px;color:#1a2a3a;font-family:var(--mono);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:8px}
+.recent-list{display:flex;flex-direction:column;gap:5px}
+.recent-row{
+  display:flex;align-items:center;gap:8px;
+  padding:7px 11px;background:#060e18;border:1px solid #0d1828;
+  border-radius:5px;cursor:pointer;transition:border-color 0.15s;
+}
+.recent-row:hover{border-color:var(--border)}
+.recent-pair{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.recent-url{font-family:var(--mono);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recent-url.c1{color:#336633}
+.recent-url.c2{color:#223344}
+.recent-del{font-size:12px;color:#1a2a3a;cursor:pointer;flex-shrink:0;padding:2px 4px;transition:color 0.15s}
+.recent-del:hover{color:var(--red)}
+
+.footer{
+  position:relative;z-index:10;margin-top:24px;
+  font-family:var(--mono);font-size:10px;color:#0d1828;
+  text-align:center;letter-spacing:0.06em;
+}
+
+.server-note{
+  position:relative;z-index:10;margin-top:8px;
+  font-family:var(--mono);font-size:9.5px;color:#16222f;
+  text-align:center;letter-spacing:0.04em;
+}
+.server-note b{color:#2a3a4a;font-weight:700}
+
+.warn-row{
+  display:flex;gap:8px;align-items:flex-start;
+  background:rgba(255,170,0,0.06);border:1px solid rgba(255,170,0,0.3);
+  border-radius:6px;padding:9px 12px;margin-bottom:14px;
+  font-family:var(--mono);font-size:10.5px;color:var(--amber);line-height:1.5;
+}
+
+.recent-row{outline:none}
+.recent-row:focus-visible,
+.recent-del:focus-visible{
+  border-color:var(--green2);box-shadow:0 0 0 2px rgba(0,255,136,0.18);border-radius:5px;
+}
+
+/* Fix for input field to show full text */
+.url-input-wrap {
+  min-width: 0;
+}
+.url-input {
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Prevent text from being cut off in error messages */
+.block-msg {
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  hyphens: auto;
+}
+
+/* Respect OS-level reduced-motion preference */
+@media (prefers-reduced-motion: reduce){
+  .grid-bg{animation:none}
+  .logo-ring{animation:none}
+  .cam-block.checking .block-status-dot,
+  .ov-dot.checking{animation:none;opacity:0.65}
+}
+
+/* Small screens — DroidCam setup is often done from a phone or a narrow
+   window, so the two camera blocks stack instead of squeezing side by side */
+@media (max-width:540px){
+  .card{padding:26px 18px 30px;width:min(560px,96vw)}
+  .cam-blocks{grid-template-columns:1fr;gap:10px}
+  .logo-wrap{gap:12px}
+  .logo-title{font-size:13px}
+  .help-box{padding:10px 12px}
+  .recent-pair{grid-template-columns:1fr}
+  .url-prefix{font-size:8px;padding:0 5px}
+  .url-input{font-size:10px;padding:7px 8px}
+}
+</style>
+</head>
+<body>
+
+<div class="grid-bg"></div>
+<div class="glow"></div>
+
+<div class="card">
+
+  <!-- Header -->
+  <div class="logo-wrap">
+    <div class="logo-ring">
+      <svg viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2a10 10 0 100 20A10 10 0 0012 2zm0 2a8 8 0 110 16A8 8 0 0112 4z" fill-opacity=".35"/>
+      </svg>
+    </div>
+    <div>
+      <div class="logo-title">ABC Mall Monitor</div>
+      <div class="logo-sub">Live Surveillance · Crowd Detection · ReID System</div>
+    </div>
+  </div>
+
+  <div class="card-divider"></div>
+
+  <!-- Mode toggle -->
+  <div class="mode-toggle" role="tablist" aria-label="Camera source">
+    <button type="button" class="mode-btn active" id="mode-btn-live"
+            role="tab" aria-selected="true" aria-controls="mode-live"
+            onclick="setMode('live')">📡 Live Cameras</button>
+    <button type="button" class="mode-btn" id="mode-btn-file"
+            role="tab" aria-selected="false" aria-controls="mode-file"
+            onclick="setMode('file')">🎞 Upload Videos</button>
+  </div>
+
+  <!-- ═══════════════ LIVE MODE ═══════════════ -->
+  <div id="mode-live">
+
+  <!-- Help box -->
+  <div class="help-box">
+    <div class="help-icon">ⓘ</div>
+    <div class="help-text">
+      Enter each phone's <b>DroidCam Wi-Fi IP</b> — shown in the DroidCam app
+      as <code>172.x.x.x:4747</code>. Both phones must be on the <b>same
+      Wi-Fi network</b> as this computer.
+    </div>
+  </div>
+
+  <!-- Two DroidCam address blocks -->
+  <div class="cam-blocks">
+
+    <!-- Camera 1 -->
+    <div class="cam-block" id="block-c1">
+      <div class="block-status-dot"></div>
+      <div class="cam-header">
+        <div class="cam-icon c1">1</div>
+        <div>
+          <div class="cam-name c1">CAMERA 1</div>
+          <div class="cam-zone">Entrance · Main Entry</div>
+        </div>
+      </div>
+      <label class="url-label" for="url-c1">DroidCam Address</label>
+      <div class="url-input-wrap">
+        <span class="url-prefix">http://</span>
+        <input class="url-input" id="url-c1" type="text"
+               placeholder="172.23.116.211:4747"
+               autocomplete="off" spellcheck="false"
+               aria-describedby="msg-c1"/>
+      </div>
+      <div class="block-msg" id="msg-c1" aria-live="polite">Enter phone 1's DroidCam address</div>
+    </div>
+
+    <!-- Camera 2 -->
+    <div class="cam-block c2type" id="block-c2">
+      <div class="block-status-dot"></div>
+      <div class="cam-header">
+        <div class="cam-icon c2">2</div>
+        <div>
+          <div class="cam-name c2">CAMERA 2</div>
+          <div class="cam-zone">Food Court · Seating Area</div>
+        </div>
+      </div>
+      <label class="url-label" for="url-c2">DroidCam Address</label>
+      <div class="url-input-wrap">
+        <span class="url-prefix">http://</span>
+        <input class="url-input" id="url-c2" type="text"
+               placeholder="172.23.116.253:4747"
+               autocomplete="off" spellcheck="false"
+               aria-describedby="msg-c2"/>
+      </div>
+      <div class="block-msg" id="msg-c2" aria-live="polite">Enter phone 2's DroidCam address</div>
+    </div>
+
+  </div>
+
+  <!-- Same-address warning (hidden unless both fields resolve identically) -->
+  <div class="warn-row" id="warn-same-url" style="display:none" role="status">
+    <span>⚠</span>
+    <span>Camera 1 and Camera 2 point to the same address — cross-camera matching needs two different DroidCam feeds.</span>
+  </div>
+
+  </div><!-- /mode-live -->
+
+  <!-- ═══════════════ FILE UPLOAD MODE ═══════════════ -->
+  <div id="mode-file" style="display:none">
+
+  <!-- Help box -->
+  <div class="help-box">
+    <div class="help-icon">ⓘ</div>
+    <div class="help-text">
+      Upload two pre-recorded videos — one per camera. They're run through
+      the <b>exact same detection pipeline</b> as a live feed. Supported:
+      <code>MP4, AVI, MOV, MKV, WebM</code> — max 1GB each.
+    </div>
+  </div>
+
+  <!-- Two video upload blocks -->
+  <div class="cam-blocks">
+
+    <!-- Camera 1 -->
+    <div class="cam-block file-block" id="fblock-c1">
+      <div class="block-status-dot"></div>
+      <div class="cam-header">
+        <div class="cam-icon c1">1</div>
+        <div>
+          <div class="cam-name c1">CAMERA 1</div>
+          <div class="cam-zone">Entrance · Main Entry</div>
+        </div>
+      </div>
+      <label class="url-label" for="file-c1">Video File</label>
+      <div class="dropzone" id="drop-c1" tabindex="0" role="button"
+           aria-label="Choose or drop Camera 1 video file" aria-describedby="msg-fc1">
+        <input type="file" id="file-c1" accept=".mp4,.avi,.mov,.mkv,.webm,video/*" hidden/>
+        <div class="dz-icon">⇪</div>
+        <div class="dz-text" id="dz-text-c1">Click or drop a video file</div>
+      </div>
+      <div class="upload-progress" id="prog-wrap-c1" style="display:none">
+        <div class="upload-progress-bar" id="prog-bar-c1"></div>
+      </div>
+      <div class="block-msg" id="msg-fc1" aria-live="polite">MP4, AVI, MOV, MKV, WebM — max 1GB</div>
+    </div>
+
+    <!-- Camera 2 -->
+    <div class="cam-block c2type file-block" id="fblock-c2">
+      <div class="block-status-dot"></div>
+      <div class="cam-header">
+        <div class="cam-icon c2">2</div>
+        <div>
+          <div class="cam-name c2">CAMERA 2</div>
+          <div class="cam-zone">Food Court · Seating Area</div>
+        </div>
+      </div>
+      <label class="url-label" for="file-c2">Video File</label>
+      <div class="dropzone" id="drop-c2" tabindex="0" role="button"
+           aria-label="Choose or drop Camera 2 video file" aria-describedby="msg-fc2">
+        <input type="file" id="file-c2" accept=".mp4,.avi,.mov,.mkv,.webm,video/*" hidden/>
+        <div class="dz-icon">⇪</div>
+        <div class="dz-text" id="dz-text-c2">Click or drop a video file</div>
+      </div>
+      <div class="upload-progress" id="prog-wrap-c2" style="display:none">
+        <div class="upload-progress-bar" id="prog-bar-c2"></div>
+      </div>
+      <div class="block-msg" id="msg-fc2" aria-live="polite">MP4, AVI, MOV, MKV, WebM — max 1GB</div>
+    </div>
+
+  </div>
+
+  </div><!-- /mode-file -->
+
+  <!-- Overall connection status -->
+  <div class="overall-status">
+    <div class="ov-dot" id="ov-dot"></div>
+    <span id="ov-text" aria-live="polite">Enter both DroidCam addresses to continue</span>
+  </div>
+
+  <!-- Connect button -->
+  <button id="connect-btn" onclick="doConnect()" disabled>
+    <span class="btn-arrow">→</span>
+    <span id="btn-label">Connect &amp; Open Dashboard</span>
+  </button>
+
+  <!-- Recent -->
+  <div class="recent-section" id="recent-section" style="display:none">
+    <div class="recent-title">Recent Cameras</div>
+    <div class="recent-list" id="recent-list"></div>
+  </div>
+
+</div>
+
+<div class="footer">ABC Mall Monitoring System &nbsp;·&nbsp; YOLOv8s + DeepSort + OSNet ReID</div>
+<div class="server-note" id="server-note" style="display:none"></div>
+
+<script>
+/* ─────────────────────────────────────────────────
+   STATE
+   These fields collect the two DroidCam PHONE addresses (not this
+   server's address — the page is already being served by app.py, so all
+   checks below go to relative /api/... URLs on the same origin).
+───────────────────────────────────────────────── */
+const LS_KEY = 'abc_mall_droidcam_v1';
+const MAX_RECENT = 4;
+const CHECK_TIMEOUT_MS = 9000;   // a little longer than the backend's own 6s test timeout
+const MAX_UPLOAD_BYTES = 1024 * 1024 * 1024;   // 1GB — matches server-side MAX_CONTENT_LENGTH
+const ALLOWED_VIDEO_EXT = /\.(mp4|avi|mov|mkv|webm)$/i;
+
+let currentMode = 'live';   // 'live' | 'file'
+
+const pingState = { c1: 'idle', c2: 'idle' }; // idle | checking | ok | fail
+let pingTimers  = { c1: null, c2: null };
+let pingResult  = { c1: '', c2: '' };          // fully-normalised camera URLs once verified
+
+const fileState = { c1: 'idle', c2: 'idle' };  // idle | uploading | ok | fail
+let fileResult  = { c1: '', c2: '' };          // server-side saved path once verified
+
+/* ─────────────────────────────────────────────────
+   STORAGE
+───────────────────────────────────────────────── */
+function getRecent() {
+  try { return JSON.parse(localStorage.getItem(LS_KEY) || '[]'); }
+  catch { return []; }
+}
+function saveRecent(list) { localStorage.setItem(LS_KEY, JSON.stringify(list)); }
+
+function addToRecent(u1, u2) {
+  let list = getRecent();
+  list = list.filter(r => !(r.c1 === u1 && r.c2 === u2));
+  list.unshift({ c1: u1, c2: u2, ts: new Date().toLocaleString() });
+  if (list.length > MAX_RECENT) list = list.slice(0, MAX_RECENT);
+  saveRecent(list);
+}
+
+function removeRecent(idx) {
+  const list = getRecent();
+  list.splice(idx, 1);
+  saveRecent(list);
+  renderRecent();
+}
+
+/* ─────────────────────────────────────────────────
+   MODE TOGGLE — Live Cameras ↔ Upload Videos
+───────────────────────────────────────────────── */
+function setMode(mode) {
+  if (mode === currentMode) return;
+  currentMode = mode;
+
+  document.getElementById('mode-btn-live').classList.toggle('active', mode === 'live');
+  document.getElementById('mode-btn-file').classList.toggle('active', mode === 'file');
+  document.getElementById('mode-btn-live').setAttribute('aria-selected', mode === 'live');
+  document.getElementById('mode-btn-file').setAttribute('aria-selected', mode === 'file');
+
+  document.getElementById('mode-live').style.display = mode === 'live' ? 'block' : 'none';
+  document.getElementById('mode-file').style.display = mode === 'file' ? 'block' : 'none';
+
+  document.getElementById('recent-section').style.display =
+    (mode === 'live' && getRecent().length) ? 'block' : 'none';
+
+  updateOverall();
+}
+
+/* ─────────────────────────────────────────────────
+   URL HELPERS
+   Accepts things like "172.23.116.211", "172.23.116.211:4747", or a full
+   "http://172.23.116.211:4747/video" and normalises to the DroidCam MJPEG
+   endpoint the pipeline actually needs.
+───────────────────────────────────────────────── */
+function normaliseCamUrl(raw) {
+  if (!raw || !raw.trim()) return '';
+  let s = raw.trim().replace(/^https?:\/\//i, '');
+
+  let path = '';
+  const slashIdx = s.indexOf('/');
+  if (slashIdx !== -1) {
+    path = s.slice(slashIdx).replace(/\/$/, '');
+    s    = s.slice(0, slashIdx);
+  }
+  if (!s.includes(':')) s += ':4747';
+  if (!path) path = '/video';
+
+  return 'http://' + s + path;
+}
+
+function inputVal(id) {
+  return document.getElementById(id).value.trim();
+}
+
+/* ─────────────────────────────────────────────────
+   CAMERA CHECK — goes through OUR OWN backend
+   (/api/test_camera), which actually opens the stream the same way the
+   pipeline will. No CORS issues since it's same-origin, and it correctly
+   distinguishes "wrong IP" / "phone off" / "DroidCam not open" cases.
+───────────────────────────────────────────────── */
+async function ping(cam) {
+  const rawVal = inputVal('url-' + cam);
+  if (!rawVal) {
+    setPingState(cam, 'idle', 'Enter phone ' + (cam === 'c1' ? '1' : '2') + "'s DroidCam address");
+    updateOverall();
+    return;
+  }
+
+  const url = normaliseCamUrl(rawVal);
+  setPingState(cam, 'checking', 'Connecting to ' + url.replace('http://', '') + '…');
+
+  try {
+    const ctrl = new AbortController();
+    const tid  = setTimeout(() => ctrl.abort(), CHECK_TIMEOUT_MS);
+    const res  = await fetch('/api/test_camera', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+      signal: ctrl.signal
+    });
+    clearTimeout(tid);
+    const d = await res.json();
+
+    if (d.ok) {
+      pingResult[cam] = url;
+      setPingState(cam, 'ok', '✓ ' + (d.message || 'Camera connected'));
+    } else {
+      pingResult[cam] = '';
+      setPingState(cam, 'fail', d.message || 'Camera unreachable');
+    }
+  } catch (e) {
+    pingResult[cam] = '';
+    if (e.name === 'AbortError') {
+      setPingState(cam, 'fail', 'Timed out waiting for a response');
+    } else {
+      setPingState(cam, 'fail', 'Cannot reach the backend server — is app.py running?');
+    }
+  }
+  updateOverall();
+}
+
+function schedulePing(cam) {
+  clearTimeout(pingTimers[cam]);
+  pingTimers[cam] = setTimeout(() => ping(cam), 650);
+  setPingState(cam, 'idle', 'Waiting…');
+  updateOverall();
+}
+
+/* ─────────────────────────────────────────────────
+   VIDEO UPLOAD — goes to OUR OWN backend (/api/upload_video), which saves
+   the file under static/uploads/ and validates it with the same open+read
+   check used for live streams (pipeline.test_video_file). The returned
+   server-side path is what gets sent to /api/start — the pipeline opens it
+   with cv2.VideoCapture() exactly like a DroidCam URL.
+───────────────────────────────────────────────── */
+function setFileState(cam, state, msg) {
+  fileState[cam] = state;
+  const block = document.getElementById('fblock-' + cam);
+  const msgEl = document.getElementById('msg-f' + cam);
+  block.className = 'cam-block file-block' + (cam === 'c2' ? ' c2type' : '') + (state !== 'idle' ? ' ' + state : '');
+  if (msgEl) msgEl.textContent = msg;
+}
+
+function humanSize(bytes) {
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
+  return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+}
+
+async function uploadVideo(cam, file) {
+  if (!file) return;
+
+  if (!ALLOWED_VIDEO_EXT.test(file.name)) {
+    setFileState(cam, 'fail', 'Unsupported file type — use MP4, AVI, MOV, MKV, or WebM');
+    return;
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    setFileState(cam, 'fail', `File too large (${humanSize(file.size)}) — max 1GB`);
+    return;
+  }
+
+  fileResult[cam] = '';
+  setFileState(cam, 'uploading', `Uploading ${file.name} (${humanSize(file.size)})…`);
+  document.getElementById('dz-text-' + cam).textContent = file.name;
+  const progWrap = document.getElementById('prog-wrap-' + cam);
+  const progBar  = document.getElementById('prog-bar-' + cam);
+  progWrap.style.display = 'block';
+  progBar.style.width = '0%';
+
+  // Backend /api/upload_video expects 'cam1'/'cam2'; the frontend uses
+  // 'c1'/'c2' everywhere else (DOM ids, state objects). Map only here, at
+  // the network boundary — no other frontend identifier changes.
+  const cameraId =
+    cam === 'c1' ? 'cam1' :
+    cam === 'c2' ? 'cam2' :
+    null;
+
+  if (!cameraId) {
+    setFileState(cam, 'fail', 'Invalid camera identifier');
+    return;
+  }
+
+  console.log('Uploading:', { frontendCamera: cam, backendCamera: cameraId, filename: file.name });
+
+  const fd = new FormData();
+  fd.append('video', file);
+  fd.append('cam', cameraId);
+
+  try {
+    const result = await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/upload_video');
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          const pct = Math.round((e.loaded / e.total) * 100);
+          progBar.style.width = pct + '%';
+          setFileState(cam, 'uploading', `Uploading ${file.name}… ${pct}%`);
+        }
+      };
+      xhr.onload = () => {
+        try { resolve(JSON.parse(xhr.responseText)); }
+        catch { reject(new Error('Bad response from server')); }
+      };
+      xhr.onerror = () => reject(new Error('Network error during upload'));
+      xhr.send(fd);
+    });
+
+    if (result.ok) {
+      fileResult[cam] = result.path;
+      setFileState(cam, 'ok', '✓ ' + (result.message || 'Video ready'));
+    } else {
+      fileResult[cam] = '';
+      setFileState(cam, 'fail', result.message || 'Upload failed');
+    }
+  } catch (e) {
+    fileResult[cam] = '';
+    setFileState(cam, 'fail', 'Upload failed — is app.py running?');
+  }
+  progWrap.style.display = 'none';
+  updateOverall();
+}
+
+/* ─────────────────────────────────────────────────
+   UI STATE
+───────────────────────────────────────────────── */
+function setPingState(cam, state, msg) {
+  pingState[cam] = state;
+  const block = document.getElementById('block-' + cam);
+  const msgEl = document.getElementById('msg-' + cam);
+  block.className = 'cam-block' + (cam === 'c2' ? ' c2type' : '') + (state !== 'idle' ? ' ' + state : '');
+  if (msgEl) msgEl.textContent = msg;
+}
+
+function updateOverall() {
+  if (currentMode === 'file') {
+    updateOverallFile();
+  } else {
+    updateOverallLive();
+  }
+}
+
+function updateOverallLive() {
+  const c1 = pingState.c1;
+  const c2 = pingState.c2;
+  const dot = document.getElementById('ov-dot');
+  const txt = document.getElementById('ov-text');
+  const btn = document.getElementById('connect-btn');
+
+  // Non-blocking warning: both fields resolving to the identical address is
+  // almost always a copy-paste mistake, and it silently defeats cross-camera
+  // matching, so flag it without stopping the user from proceeding anyway.
+  const n1 = normaliseCamUrl(inputVal('url-c1'));
+  const n2 = normaliseCamUrl(inputVal('url-c2'));
+  document.getElementById('warn-same-url').style.display =
+    (n1 && n2 && n1 === n2) ? 'flex' : 'none';
+
+  const bothOk      = c1 === 'ok'      && c2 === 'ok';
+  const anyChecking = c1 === 'checking' || c2 === 'checking';
+  const anyFail     = c1 === 'fail'     || c2 === 'fail';
+  const partialOk   = (c1 === 'ok' || c2 === 'ok') && !bothOk;
+
+  if (bothOk) {
+    dot.className = 'ov-dot ok';
+    txt.className = 'ok';
+    txt.textContent = '✓ Both cameras connected — ready to open the dashboard';
+    btn.disabled = false;
+  } else if (anyChecking) {
+    dot.className = 'ov-dot checking';
+    txt.className = 'checking';
+    txt.textContent = 'Checking camera connections…';
+    btn.disabled = true;
+  } else if (anyFail && partialOk) {
+    dot.className = 'ov-dot partial';
+    txt.className = 'partial';
+    txt.textContent = 'One camera unreachable — fix both addresses to continue';
+    btn.disabled = true;
+  } else if (anyFail) {
+    dot.className = 'ov-dot fail';
+    txt.className = 'fail';
+    txt.textContent = 'Cannot reach camera(s) — check the DroidCam IPs and Wi-Fi';
+    btn.disabled = true;
+  } else {
+    dot.className = 'ov-dot';
+    txt.className = '';
+    txt.textContent = 'Enter both DroidCam addresses to continue';
+    btn.disabled = true;
+  }
+}
+
+function updateOverallFile() {
+  const c1 = fileState.c1;
+  const c2 = fileState.c2;
+  const dot = document.getElementById('ov-dot');
+  const txt = document.getElementById('ov-text');
+  const btn = document.getElementById('connect-btn');
+
+  const bothOk      = c1 === 'ok'        && c2 === 'ok';
+  const anyUploading = c1 === 'uploading' || c2 === 'uploading';
+  const anyFail      = c1 === 'fail'      || c2 === 'fail';
+  const partialOk    = (c1 === 'ok' || c2 === 'ok') && !bothOk;
+
+  if (bothOk) {
+    dot.className = 'ov-dot ok';
+    txt.className = 'ok';
+    txt.textContent = '✓ Both videos ready — ready to open the dashboard';
+    btn.disabled = false;
+  } else if (anyUploading) {
+    dot.className = 'ov-dot checking';
+    txt.className = 'checking';
+    txt.textContent = 'Uploading video(s)…';
+    btn.disabled = true;
+  } else if (anyFail && partialOk) {
+    dot.className = 'ov-dot partial';
+    txt.className = 'partial';
+    txt.textContent = 'One video failed — fix it to continue';
+    btn.disabled = true;
+  } else if (anyFail) {
+    dot.className = 'ov-dot fail';
+    txt.className = 'fail';
+    txt.textContent = 'Upload failed — check the file and try again';
+    btn.disabled = true;
+  } else {
+    dot.className = 'ov-dot';
+    txt.className = '';
+    txt.textContent = 'Upload both camera videos to continue';
+    btn.disabled = true;
+  }
+}
+
+/* ─────────────────────────────────────────────────
+   CONNECT
+───────────────────────────────────────────────── */
+function doConnect() {
+  if (currentMode === 'live') {
+    // Only a successful /api/test_camera result counts as a real address —
+    // this guard exists so no code path (button click, Enter key, future
+    // callers) can ever navigate to the dashboard on an unverified URL.
+    if (pingState.c1 !== 'ok' || pingState.c2 !== 'ok') return;
+    const u1 = pingResult.c1;
+    const u2 = pingResult.c2;
+    if (!u1 || !u2) return;
+
+    addToRecent(u1, u2);
+    sessionStorage.setItem('abc_cam1_url', u1);
+    sessionStorage.setItem('abc_cam2_url', u2);
+    sessionStorage.setItem('abc_camera_mode', 'live');
+  } else {
+    // Only a successful /api/upload_video result counts as a real source —
+    // same guarantee as above, for uploaded files instead of live streams.
+    if (fileState.c1 !== 'ok' || fileState.c2 !== 'ok') return;
+    const u1 = fileResult.c1;
+    const u2 = fileResult.c2;
+    if (!u1 || !u2) return;
+
+    sessionStorage.setItem('abc_cam1_url', u1);
+    sessionStorage.setItem('abc_cam2_url', u2);
+    sessionStorage.setItem('abc_camera_mode', 'file');
+  }
+
+  document.getElementById('btn-label').textContent = 'Opening Dashboard…';
+  document.getElementById('connect-btn').disabled = true;
+
+  // Same origin — this page is served by the same app.py the dashboard runs on.
+  window.location.href = '/dashboard';
+}
+
+/* ─────────────────────────────────────────────────
+   RECENT CONNECTIONS
+───────────────────────────────────────────────── */
+function renderRecent() {
+  const list    = getRecent();
+  const section = document.getElementById('recent-section');
+  const ul      = document.getElementById('recent-list');
+
+  if (!list.length) { section.style.display = 'none'; return; }
+  section.style.display = 'block';
+  ul.innerHTML = '';
+
+  list.forEach((rec, idx) => {
+    const row = document.createElement('div');
+    row.className = 'recent-row';
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
+    row.setAttribute('aria-label',
+      `Use saved cameras ${rec.c1.replace('http://','')} and ${rec.c2.replace('http://','')}`);
+    row.innerHTML = `
+      <div class="recent-pair">
+        <div class="recent-url c1" title="${rec.c1}">◉ ${rec.c1.replace('http://','')}</div>
+        <div class="recent-url c2" title="${rec.c2}">◉ ${rec.c2.replace('http://','')}</div>
+      </div>
+      <div class="recent-del" onclick="removeRecent(${idx});event.stopPropagation()"
+           role="button" tabindex="0" aria-label="Remove this saved camera pair" title="Remove"
+           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();removeRecent(${idx})}">✕</div>`;
+
+    const useThisPair = () => {
+      document.getElementById('url-c1').value = rec.c1.replace('http://','').replace(/\/video$/,'');
+      document.getElementById('url-c2').value = rec.c2.replace('http://','').replace(/\/video$/,'');
+      ping('c1');
+      ping('c2');
+    };
+    row.addEventListener('click', useThisPair);
+    row.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); useThisPair(); }
+    });
+    ul.appendChild(row);
+  });
+}
+
+/* ─────────────────────────────────────────────────
+   SERVER INFO
+   Purely informational: lets someone setting up on this computer know
+   where else on the network this same page (and dashboard) can be opened
+   from. Uses the existing /api/ping endpoint; fails silently since it's
+   non-essential to connecting the cameras.
+───────────────────────────────────────────────── */
+async function loadServerInfo() {
+  try {
+    const res = await fetch('/api/ping');
+    const d   = await res.json();
+    if (d.ok && Array.isArray(d.lan_ips) && d.lan_ips.length) {
+      const note  = document.getElementById('server-note');
+      const addrs = d.lan_ips.map(ip => `${ip}:${d.port}`).join('  ·  ');
+      note.innerHTML = 'Also reachable on this network at <b>' + addrs + '</b>';
+      note.style.display = 'block';
+    }
+  } catch (e) { /* non-essential — ignore */ }
+}
+
+/* ─────────────────────────────────────────────────
+   INIT
+───────────────────────────────────────────────── */
+function init() {
+  const savedMode = sessionStorage.getItem('abc_camera_mode');
+  if (savedMode === 'file') {
+    setMode('file');
+    // Uploaded files aren't restored automatically (nothing to re-validate
+    // against without re-uploading) — the user just picks files again.
+  } else {
+    const s1 = sessionStorage.getItem('abc_cam1_url');
+    const s2 = sessionStorage.getItem('abc_cam2_url');
+    if (s1) {
+      document.getElementById('url-c1').value = s1.replace('http://','').replace(/\/video$/,'');
+      ping('c1');
+    }
+    if (s2) {
+      document.getElementById('url-c2').value = s2.replace('http://','').replace(/\/video$/,'');
+      ping('c2');
+    }
+  }
+
+  renderRecent();
+  loadServerInfo();
+}
+
+/* ─────────────────────────────────────────────────
+   EVENT BINDINGS
+───────────────────────────────────────────────── */
+['c1','c2'].forEach(cam => {
+  const inp = document.getElementById('url-' + cam);
+
+  inp.addEventListener('input',   () => schedulePing(cam));
+  inp.addEventListener('focus',   () => {
+    document.getElementById('block-' + cam).classList.add('focused');
+  });
+  inp.addEventListener('blur',    () => {
+    document.getElementById('block-' + cam).classList.remove('focused');
+  });
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (cam === 'c1') {
+        document.getElementById('url-c2').focus();
+      } else if (pingState.c1 === 'ok' && pingState.c2 === 'ok') {
+        doConnect();
+      } else {
+        // Not verified yet (e.g. still inside the debounce window) — check
+        // right now instead of silently doing nothing.
+        ['c1', 'c2'].forEach(c => {
+          if (pingState[c] !== 'ok' && inputVal('url-' + c)) {
+            clearTimeout(pingTimers[c]);
+            ping(c);
+          }
+        });
+      }
+    }
+  });
+});
+
+/* Dropzone / file-input bindings for Upload Videos mode */
+['c1','c2'].forEach(cam => {
+  const dz    = document.getElementById('drop-' + cam);
+  const input = document.getElementById('file-' + cam);
+
+  dz.addEventListener('click', () => input.click());
+  dz.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
+  });
+  input.addEventListener('change', () => {
+    if (input.files && input.files[0]) uploadVideo(cam, input.files[0]);
+    input.value = '';   // allow re-selecting the same filename later
+  });
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault();
+    dz.classList.remove('dragover');
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      uploadVideo(cam, e.dataTransfer.files[0]);
+    }
+  });
+});
+
+init();
+</script>
+</body>
+</html>
